@@ -1,27 +1,50 @@
 name: mirror
+
 on:
-  schedule: [{cron: "0 3 * * 1"}]
+  schedule:
+    - cron: "0 3 * * 1"
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+
     steps:
       - uses: actions/checkout@v4
-      - run: python3 build_mirror.py
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run mirror
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 build_mirror.py
+
       - name: Upload files to release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view arduino-mirror >/dev/null 2>&1 || \
-            gh release create arduino-mirror --title "Arduino mirror" --notes "Auto-generated mirror"
-          gh release upload arduino-mirror files/* --clobber
+          # Create release only if missing (no gh release view to avoid rate limit)
+          gh release create arduino-mirror \
+            --title "Arduino Boards Mirror" \
+            --notes "Auto-generated mirror of Arduino board packages" || true
+          # Upload in batches
+          find files -maxdepth 1 -type f | split -l 20 - /tmp/batch_
+          for batch in /tmp/batch_*; do
+            xargs -a "$batch" gh release upload arduino-mirror --clobber || true
+            sleep 10
+          done
+
       - name: Commit index
         run: |
           git config user.name "mirror-bot"
           git config user.email "bot@users.noreply.github.com"
           git add package_index.json
-          git diff --cached --quiet || git commit -m "update index"
+          git diff --cached --quiet || git commit -m "update boards index [skip ci]"
           git push
