@@ -4,7 +4,7 @@ SRC = "https://downloads.arduino.cc/packages/package_index.json"
 REPO = os.environ["GITHUB_REPOSITORY"]
 TAG = "arduino-mirror"
 BASE = f"https://github.com/{REPO}/releases/download/{TAG}/"
-ARCHS = ["avr", "sam", "samd", "mbed", "renesas"]
+ARCHS = ["avr", "sam", "samd", "renesas"]
 os.makedirs("files", exist_ok=True)
 
 
